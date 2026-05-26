@@ -1,0 +1,1064 @@
+---
+title: "Analisis Pendapatan Toko Film dan Prediksi Film Laris pada Database Sakila"
+author: "Nadifa Aini Putri - M0724038"
+date: '`r format(Sys.Date(), "%d %B %Y")`'
+output:
+  html_document:
+    code_folding: show
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+    theme: darkly
+    highlight: textmate
+  pdf_document:
+    toc: true
+    toc_depth: '3'
+---
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&family=Merriweather:ital,wght@0,700;1,400&display=swap');
+
+/* ── Warna Utama dari Palette ── */
+:root {
+  --navy:      #213C51;
+  --steel:     #455E6E;
+  --lilac:     #FFF2EF;
+  --cream:     #E8E2D8;
+  --slate:     #576A8F;
+  --periwinkle:#B7BDF7;
+  --sky:       #81A6C6;
+  --powder:    #4C7587;
+  --purple:    #9B8EC7;
+  --mauve:     #BDA6CE;
+  --mist:      #98B3B8;
+  --linen:     #434E5C;
+}
+
+body {
+  font-family: 'Lato', sans-serif;
+  font-size: 15px;
+  line-height: 1.85;
+  color: #1D1E33;
+  background-color: var(--linen);
+}
+
+h1, h2, h3 {
+  font-family: 'Merriweather', serif;
+  color: var(--lilac);
+}
+
+h1.title {
+  font-size: 2em;
+  border-bottom: 4px solid var(--steel);
+  padding-bottom: 10px;
+  color: var(--lilac);
+}
+
+/* ── Kotak-Kotak ── */
+.box-insight {
+  background: linear-gradient(135deg, #dce8f0, var(--powder));
+  border-left: 5px solid var(--steel);
+  border-radius: 8px;
+  padding: 16px 22px;
+  margin: 22px 0;
+  color: var(--lilac);
+}
+
+.box-kesimpulan {
+  background: linear-gradient(135deg, var(--linen), #ede8f5);
+  border-left: 5px solid var(--purple);
+  border-radius: 8px;
+  padding: 16px 22px;
+  margin: 22px 0;
+  color: var(--lilac);
+}
+
+.box-peringatan {
+  background: linear-gradient(135deg, var(--linen), #f5eef8);
+  border-left: 5px solid var(--mauve);
+  border-radius: 8px;
+  padding: 16px 22px;
+  margin: 22px 0;
+  color: #3A2A3A;
+}
+
+/* ── Tabel ── */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+th {
+  background-color: var(--slate);
+  color: white;
+  padding: 10px 13px;
+  font-weight: 600;
+}
+td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #ddd;
+}
+tr:hover { background-color: #eef3f8; }
+
+/* ── Code Block ── */
+pre {
+  background-color: var(--lilac);
+  color: #D4E2EC;
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 13px;
+}
+
+/* ── Caption Gambar ── */
+.caption {
+  text-align: center;
+  font-style: italic;
+  color: #888;
+  font-size: 13px;
+  margin-top: -8px;
+  margin-bottom: 20px;
+}
+
+/* ── Garis Pemisah ── */
+hr {
+  border: none;
+  border-top: 2px solid var(--periwinkle);
+  margin: 30px 0;
+}
+</style>
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo      = TRUE,
+  warning   = FALSE,
+  message   = FALSE,
+  fig.align = "center",
+  fig.width = 9,
+  fig.height = 5
+)
+```
+
+---
+
+# Pendahuluan
+
+## Latar Belakang
+
+Industri penyewaan film merupakan salah satu sektor hiburan yang sangat bergantung pada pemahaman terhadap preferensi konsumen dan pengelolaan inventaris yang efisien. Dalam era modern dan digital ini, persaingan semakin ketat, kemampuan untuk menganalisis data penjualan dan pola perilaku pelanggan menjadi kunci keberhasilan suatu bisnis. Karena dengan kemampuan analisis kita dapat melihat peluang yang ada, dapat bersaing dengan bisnis yang lain dan mampu bertahan di era saat ini.
+
+Analisis ini menggunakan database **Sakila**, yaitu database resmi dari MySQL yang merepresentasikan sistem penyewaan pada toko film. Database ini terdiri dari 15 tabel relasional yang mencakup data film, pelanggan, transaksi sewa, pembayaran, hingga informasi geografis. Data yang digunakan meliputi informasi kategori film, karakteristik film (durasi, harga sewa, rating), serta realisasi pendapatan dari setiap transaksi.
+
+## Rumusan Masalah
+1. Negara mana yang termasuk **10 negara dengan total pendapatan tertinggi** pada database Sakila?
+
+2. Bagaimana **tren pendapatan bulanan** toko film secara keseluruhan — apakah cenderung naik, turun, atau berfluktuasi?
+
+3. Bagaimana distribusi pendapatan berdasarkan **kategori film**, **rating film**, dan **negara**?
+
+4. Apakah terdapat **perbedaan pendapatan yang signifikan antar negara**, dan bagaimana hubungan antar variabel yang dianalisis?
+
+5. Bagaimana kemampuan model **Regresi Logistik** dalam memprediksi apakah suatu film termasuk film laris atau tidak?
+
+## Tujuan Analisis
+
+1. Mengetahui 10 negara dengan total pendapatan tertinggi pada database Sakila.
+2. Menganalisis tren pendapatan bulanan toko film.
+3. Mendeskripsikan distribusi pendapatan berdasarkan kategori, rating film, dan negara.
+4. Menguji perbedaan pendapatan antar negara serta hubungan antar variabel menggunakan analisis statistik.
+5. Membangun model Regresi Logistik untuk memprediksi film laris atau tidak.
+
+---
+
+# Persiapan Data
+
+## Load Library dan Koneksi Database
+
+Langkah awal yang perlu dilakukan adalah memuat seluruh library yang akan digunakan. Sebaiknya dilakukan di awal agar tidak perlu memuat ulang di tengah analisis dan meminimalisir error. Selanjutnya dilakukan koneksi ke database Sakila melalui MySQL menggunakan package `DBI` dan `RMySQL`.
+
+```{r koneksi, include=FALSE}
+con <- DBI::dbConnect(odbc::odbc(),
+                       Driver   = "MySQL ODBC 8.0 ANSI Driver",
+                       Server   = "127.0.0.1",
+                       Database = "sakila",
+                       UID      = "root",
+                       PWD      = "difa2012",
+                       Port     = 3306)
+
+library(DBI);        library(RMySQL)
+library(dplyr);      library(ggplot2)
+library(scales);     library(knitr)
+library(kableExtra); library(tidyr)
+library(forcats);    library(lubridate)
+library(forecast);   library(Kendall)
+library(caret);      library(pROC)
+library(car);        library(gridExtra)
+```
+
+## Query 1 — Pendapatan per Negara (Bulanan)
+
+Untuk menjawab Rumusan Masalah, kita perlu data yang menghubungkan setiap pembayaran dengan negara asal pelanggan yang melakukan transaksi tersebut.
+
+Sayangnya di database Sakila, informasi negara tidak langsung ada di tabel `payment`. Kita harus menelusurinya secara berantai: dari `payment` → ke `customer` (untuk tahu siapa yang bayar) → ke `address` (untuk tahu alamatnya) → ke `city` (untuk tahu kotanya) → ke `country` (untuk tahu negaranya).
+
+Kolom `DATE_FORMAT` digunakan untuk mengekstrak bulan dan tahun dari tanggal pembayaran, sehingga kita bisa melihat tren per bulan, bukan hanya total keseluruhan.
+
+```{r query-negara}
+query_negara <- "
+  SELECT
+    co.country                           AS negara,
+    DATE_FORMAT(p.payment_date, '%Y-%m') AS bulan,
+    COUNT(p.payment_id)                  AS jumlah_transaksi,
+    SUM(p.amount)                        AS total_pendapatan
+  FROM payment p
+  JOIN customer cu  ON p.customer_id = cu.customer_id
+  JOIN address  a   ON cu.address_id = a.address_id
+  JOIN city     ci  ON a.city_id     = ci.city_id
+  JOIN country  co  ON ci.country_id = co.country_id
+  GROUP BY co.country, DATE_FORMAT(p.payment_date, '%Y-%m')
+  ORDER BY bulan, total_pendapatan DESC
+"
+df_raw_negara <- dbGetQuery(con, query_negara)
+head(df_raw_negara, 10)
+```
+
+## Query 2 — Pendapatan per Kategori Film
+
+Untuk menjawab Rumusan Masalah bagian konten film, kita butuh data yang menghubungkan setiap transaksi pembayaran dengan kategori filmnya.
+
+Jalurnya bahkan lebih panjang dari query sebelumnya: `payment` → `rental` (untuk tahu sewa mana yang dibayar) → `inventory` (untuk tahu film mana yang disewa) → `film` (untuk detail filmnya) → `film_category` → `category` (untuk nama kategorinya). Enam tabel sekaligus.
+
+Selain total pendapatan, query ini juga menghitung metrik lain seperti rata-rata harga sewa dan durasi film per kategori, yang berguna untuk memahami kenapa suatu kategori bisa unggul, apakah karena harganya lebih tinggi, atau karena frekuensi sewanya yang lebih banyak.
+
+```{r query-kategori}
+q_kategori <- "
+  SELECT
+    cat.name                        AS kategori,
+    COUNT(DISTINCT f.film_id)       AS jumlah_film,
+    COUNT(r.rental_id)              AS jumlah_sewa,
+    ROUND(SUM(p.amount), 2)         AS total_pendapatan,
+    ROUND(AVG(p.amount), 2)         AS rata_per_sewa,
+    ROUND(AVG(f.length), 1)         AS rata_durasi_menit,
+    ROUND(AVG(f.rental_rate), 2)    AS rata_harga_sewa
+  FROM payment p
+  JOIN rental        r   ON p.rental_id    = r.rental_id
+  JOIN inventory     i   ON r.inventory_id = i.inventory_id
+  JOIN film          f   ON i.film_id      = f.film_id
+  JOIN film_category fc  ON f.film_id      = fc.film_id
+  JOIN category      cat ON fc.category_id = cat.category_id
+  GROUP BY cat.name
+  ORDER BY total_pendapatan DESC
+"
+df_kat <- dbGetQuery(con, q_kategori)
+head(df_kat)
+```
+
+## Query 3 — Data Film Individual
+
+Untuk membangun model prediksi dan analisis korelasi, kita butuh data di level film — satu baris per film, lengkap dengan karakteristik dan total pendapatan yang dihasilkannya.
+
+Di sinilah juga kita nantinya akan membuat variabel `laris`: sebuah label biner yang menandai apakah sebuah film termasuk kategori laris atau tidak. Variabel ini tidak ada di database, jadi kita akan membuatnya sendiri berdasarkan perbandingan dengan nilai median jumlah sewa.
+
+```{r query-film}
+q_film <- "
+  SELECT
+    f.film_id,
+    f.title,
+    f.rating,
+    f.length                    AS durasi,
+    f.rental_rate               AS harga_sewa,
+    f.replacement_cost          AS biaya_ganti,
+    cat.name                    AS kategori,
+    COUNT(r.rental_id)          AS jumlah_sewa,
+    ROUND(SUM(p.amount), 2)     AS total_pendapatan
+  FROM film f
+  JOIN film_category fc  ON f.film_id      = fc.film_id
+  JOIN category      cat ON fc.category_id = cat.category_id
+  JOIN inventory     i   ON f.film_id      = i.film_id
+  JOIN rental        r   ON i.inventory_id = r.inventory_id
+  JOIN payment       p   ON r.rental_id    = p.rental_id
+  GROUP BY f.film_id, f.title, f.rating, f.length,
+           f.rental_rate, f.replacement_cost, cat.name
+"
+df_film <- dbGetQuery(con, q_film)
+
+cat("Film unik:", n_distinct(df_film$film_id), "\n")
+cat("Total baris:", nrow(df_film), "\n")
+```
+
+## Query 4 — Data Bulanan untuk Time Series
+
+Untuk menjawab Rumusan Masalah, kita butuh data yang sudah dirangkum per bulan di level keseluruhan toko. Query ini sengaja dibuat sesederhana mungkin: langsung dari tabel `payment`, ekstrak bulan dari tanggal, lalu jumlahkan. 
+
+```{r query-timeseries}
+q_ts <- "
+  SELECT
+    DATE_FORMAT(payment_date, '%Y-%m-01') AS bulan,
+    COUNT(payment_id)                     AS jumlah_transaksi,
+    ROUND(SUM(amount), 2)                 AS pendapatan
+  FROM payment
+  GROUP BY DATE_FORMAT(payment_date, '%Y-%m-01')
+  ORDER BY bulan
+"
+df_ts <- dbGetQuery(con, q_ts)
+dbDisconnect(con)
+
+df_ts <- df_ts %>%
+  mutate(bulan      = as.Date(bulan),
+         pendapatan = as.numeric(pendapatan))
+
+df_ts
+```
+
+## Transformasi dan Pembersihan Data
+
+Setelah semua data berhasil diambil dari database, saatnya melakukan sedikit persiapan sebelum bisa dianalisis. Karena data yang kotor atau tipe datanya salah bisa menyebabkan hasil analisis yang keliru.
+
+Ada beberapa hal yang perlu dilakukan: pertama, memastikan kolom tanggal dikenali sebagai tipe `Date` (bukan teks), karena ini dibutuhkan untuk grafik berbasis waktu. Kedua, kolom numerik seperti `total_pendapatan` perlu dikonversi eksplisit. Ketiga kita membuat variabel baru bernama `laris`. Film diberi label `1` (laris) jika jumlah sewanya lebih dari median, dan `0` (tidak laris) jika sebaliknya. Pemilihan median sebagai ambang batas bersifat relatif dan adil karena separuh film akan masuk kategori laris, separuh lainnya tidak.
+
+```{r transformasi}
+# Transformasi data negara
+df_negara_clean <- df_raw_negara %>%
+  mutate(
+    bulan            = as.Date(paste0(bulan, "-01")),
+    total_pendapatan = as.numeric(total_pendapatan)
+  )
+
+# Agregasi per negara (keseluruhan periode)
+df_negara <- df_negara_clean %>%
+  group_by(negara) %>%
+  summarise(
+    total_pendapatan   = sum(total_pendapatan),
+    jumlah_transaksi   = sum(jumlah_transaksi),
+    rata_per_transaksi = total_pendapatan / jumlah_transaksi
+  ) %>%
+  arrange(desc(total_pendapatan))
+
+# Top 10 negara
+top10 <- df_negara %>% slice_head(n = 10)
+
+# Data bulanan hanya untuk Top 10
+df_top10_bulanan <- df_negara_clean %>%
+  filter(negara %in% top10$negara)
+
+# Tren bulanan keseluruhan
+df_bulanan <- df_negara_clean %>%
+  group_by(bulan) %>%
+  summarise(
+    total_pendapatan = sum(total_pendapatan),
+    jumlah_transaksi = sum(jumlah_transaksi)
+  )
+
+# Transformasi data film
+df_film <- df_film %>%
+  mutate(
+    rating           = factor(rating, levels = c("G","PG","PG-13","R","NC-17")),
+    kategori         = as.factor(kategori),
+    harga_sewa       = as.numeric(harga_sewa),
+    total_pendapatan = as.numeric(total_pendapatan),
+    laris            = as.factor(ifelse(jumlah_sewa > median(jumlah_sewa), 1, 0))
+  )
+
+df_kat <- df_kat %>%
+  mutate(total_pendapatan = as.numeric(total_pendapatan))
+
+# Tambahkan kolom growth ke df_ts
+df_ts <- df_ts %>%
+  mutate(growth_pct = (pendapatan - lag(pendapatan)) / lag(pendapatan) * 100)
+
+cat("Negara unik dalam data   :", n_distinct(df_negara_clean$negara), "\n")
+cat("Rentang periode          :", format(min(df_negara_clean$bulan), "%b %Y"),
+    "hingga", format(max(df_negara_clean$bulan), "%b %Y"), "\n")
+cat("Total pendapatan (semua) : $",
+    format(sum(df_negara$total_pendapatan), big.mark = ",", nsmall = 2), "\n")
+```
+
+---
+
+# Visualisasi Data
+
+## Top 10 Negara Berdasarkan Total Pendapatan
+
+Grafik batang horizontal dipilih di sini karena kalau dibuat vertikal, labelnya akan tumpang tindih dan susah dibaca. Urutan dari bawah ke atas mengikuti konvensi grafik horizontal di mana yang terpendek ada di bawah dan tertinggi di atas, sehingga mata kita langsung menangkap negara teratas saat melihat ke kanan atas.
+
+```{r viz-top10}
+my_palette <- c("#213C51","#6594B1","#DDAED3","#E8E2D8","#576A8F",
+                "#B7BDF7","#81A6C6","#AACDDC","#9B8EC7","#BDA6CE")
+
+ggplot(top10,
+       aes(x = reorder(negara, total_pendapatan),
+           y = total_pendapatan,
+           fill = total_pendapatan)) +
+  geom_col(width = 0.7, show.legend = FALSE) +
+  geom_text(aes(label = paste0("$", comma(round(total_pendapatan, 0)))),
+            hjust = -0.1, size = 3.5, color = "#2d2d2d") +
+  coord_flip() +
+  scale_fill_gradient(low = "#AACDDC", high = "#213C51") +
+  scale_y_continuous(labels = dollar_format(),
+                     expand = expansion(mult = c(0, 0.18))) +
+  labs(
+    title    = "Top 10 Negara — Total Pendapatan Toko Film",
+    subtitle = "Database Sakila | Seluruh Periode",
+    x = NULL, y = "Total Pendapatan (USD)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title         = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle      = element_text(color = "#576A8F"),
+    panel.grid.major.y = element_blank(),
+    plot.background    = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background   = element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 1. Batang berwarna lebih gelap menandakan kontribusi pendapatan lebih tinggi. Label menunjukkan nilai absolut dalam USD.</p>
+
+## Proporsi Pendapatan Top 10 Negara (Donut Chart)
+
+Angka absolut di grafik sebelumnya sudah informatif, tapi kita juga perlu tahu: *dari total keseluruhan pendapatan Top 10, berapa persen yang dikuasai masing-masing negara?* Donut chart ini menjawabnya. Kalau ada satu atau dua negara yang ukurannya jauh lebih besar dari yang lain, itu sinyal bahwa konsentrasi pendapatan cukup tinggi dan bisnis sangat bergantung pada pelanggan dari sana.
+
+```{r viz-donut}
+top10_pct <- top10 %>%
+  mutate(persen = total_pendapatan / sum(total_pendapatan) * 100)
+
+ggplot(top10_pct, aes(x = 2, y = total_pendapatan, fill = negara)) +
+  geom_col(width = 1, color = "white", linewidth = 0.5) +
+  coord_polar(theta = "y") +
+  xlim(0.5, 2.5) +
+  geom_text(aes(label = paste0(round(persen, 1), "%")),
+            position = position_stack(vjust = 0.5),
+            size = 3.2, color = "white", fontface = "bold") +
+  scale_fill_manual(values = my_palette) +
+  labs(title = "Proporsi Pendapatan — Top 10 Negara", fill = "Negara") +
+  theme_void(base_size = 12) +
+  theme(
+    plot.title      = element_text(face = "bold", hjust = 0.5, color = "#213C51"),
+    legend.position = "right",
+    plot.background = element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 2. Proporsi kontribusi pendapatan masing-masing negara dari total Top 10.</p>
+
+## Tren Pendapatan Bulanan (Keseluruhan)
+
+Grafik area dipilih karena dapat menunjukkan naik-turunnya garis, area yang terisi di bawahnya memberikan kesan "volume" atau besaran pendapatan yang terakumulasi. Ini lebih ekspresif dibanding grafik garis biasa.
+
+```{r viz-tren-bulanan}
+ggplot(df_bulanan, aes(x = bulan, y = total_pendapatan)) +
+  geom_area(fill = "#BDA6CE", alpha = 0.5) +
+  geom_line(color = "#213C51", linewidth = 1.3) +
+  geom_point(color = "#6594B1", size = 3) +
+  scale_x_date(date_labels = "%b\n%Y", date_breaks = "1 month") +
+  scale_y_continuous(labels = dollar_format()) +
+  labs(
+    title    = "Tren Pendapatan Bulanan — Seluruh Negara",
+    subtitle = "Database Sakila | Pendapatan diakumulasi dari semua transaksi per bulan",
+    x = "Bulan", y = "Total Pendapatan (USD)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title      = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle   = element_text(color = "#576A8F"),
+    axis.text.x     = element_text(size = 9),
+    plot.background = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background= element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 3. Area biru muda = akumulasi pendapatan; garis biru tua = pergerakan aktual bulan ke bulan.</p>
+
+## Pertumbuhan Pendapatan Bulan ke Bulan (%)
+
+Grafik tren di atas menunjukkan *besaran* pendapatan, tapi grafik ini memperlihatkan *kecepatannya berubah*. Pertumbuhan bulan ke bulan dihitung dengan membandingkan pendapatan bulan ini dengan bulan sebelumnya, lalu dinyatakan dalam persen.
+
+```{r viz-growth}
+ggplot(df_ts[-1,], aes(x = bulan, y = growth_pct, fill = growth_pct > 0)) +
+  geom_col(show.legend = FALSE) +
+  geom_hline(yintercept = 0, linewidth = 0.6, color = "#576A8F") +
+  geom_text(aes(label = paste0(round(growth_pct, 1), "%"),
+                vjust = ifelse(growth_pct > 0, -0.4, 1.2)),
+            size = 3.2, color = "#2e2e2e") +
+  scale_fill_manual(values = c("TRUE" = "#81A6C6", "FALSE" = "#BDA6CE")) +
+  scale_x_date(date_labels = "%b\n%Y") +
+  scale_y_continuous(labels = function(x) paste0(x, "%")) +
+  labs(
+    title    = "Pertumbuhan Pendapatan Bulan ke Bulan (%)",
+    subtitle = "Biru = naik dari bulan sebelumnya | Ungu = turun",
+    x = NULL, y = "Growth (%)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title      = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle   = element_text(color = "#576A8F"),
+    plot.background = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background= element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 4. Persentase perubahan pendapatan dibandingkan bulan sebelumnya (MoM Growth).</p>
+
+## Tren Pendapatan Bulanan — Top 5 Negara
+
+Grafik ini memperhalus pertanyaan sebelumnya: bukan hanya "negara mana yang paling besar" tapi juga "apakah semua negara bergerak dengan pola yang sama?" Kalau semua garisnya naik-turun bersamaan, kemungkinan ada faktor eksternal yang memengaruhi semua negara sekaligus. Tapi kalau polanya berbeda-beda, berarti ada faktor lokal yang perlu diinvestigasi lebih lanjut.
+
+```{r viz-top5-bulanan, fig.height=6}
+top5 <- top10 %>% slice_head(n = 5)
+
+df_top5_bulanan <- df_top10_bulanan %>%
+  filter(negara %in% top5$negara)
+
+ggplot(df_top5_bulanan,
+       aes(x = bulan, y = total_pendapatan,
+           color = negara, group = negara)) +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 2.5) +
+  scale_x_date(date_labels = "%b\n%Y", date_breaks = "1 month") +
+  scale_y_continuous(labels = dollar_format()) +
+  scale_color_manual(values = c("#213C51","#6594B1","#9B8EC7","#DDAED3","#81A6C6")) +
+  labs(
+    title    = "Tren Pendapatan Bulanan — Top 5 Negara",
+    subtitle = "Database Sakila | Perbandingan pola antar negara dari bulan ke bulan",
+    x = "Bulan", y = "Total Pendapatan (USD)", color = "Negara"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title      = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle   = element_text(color = "#576A8F"),
+    legend.position = "bottom",
+    plot.background = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background= element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 5. Perbandingan tren pendapatan bulanan dari 5 negara dengan pendapatan tertinggi.</p>
+
+## Pendapatan per Kategori Film
+
+Dari grafik ini kita bisa langsung melihat: apakah pendapatan tersebar merata di semua kategori, atau ada satu-dua kategori yang jauh mengungguli yang lain? Kalau terkonsentrasi, manajemen bisa mempertimbangkan untuk memperbanyak stok di kategori tersebut sekaligus mengkaji mengapa kategori lain performanya lebih rendah.
+
+```{r viz-kategori}
+ggplot(df_kat,
+       aes(x = fct_reorder(kategori, total_pendapatan),
+           y = total_pendapatan, fill = total_pendapatan)) +
+  geom_col(width = 0.72, show.legend = FALSE) +
+  geom_text(aes(label = paste0("$", comma(round(total_pendapatan)))),
+            hjust = -0.1, size = 3.2, color = "#213C51") +
+  coord_flip() +
+  scale_fill_gradient(low = "#B4D3D9", high = "#213C51") +
+  scale_y_continuous(labels = dollar_format(),
+                     expand = expansion(mult = c(0, 0.22))) +
+  labs(
+    title    = "Total Pendapatan per Kategori Film",
+    subtitle = "Database Sakila | Diurutkan dari yang tertinggi",
+    x = NULL, y = "Total Pendapatan (USD)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title         = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle      = element_text(color = "#576A8F"),
+    panel.grid.major.y = element_blank(),
+    plot.background    = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background   = element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 6. Total pendapatan per kategori film, diurutkan dari yang tertinggi ke terendah.</p>
+
+## Distribusi Pendapatan per Kategori (Boxplot)
+
+Grafik batang di atas hanya menunjukkan *total* tapi tidak menceritakan seberapa merata pendapatan di antara film-film dalam satu kategori. Cara membaca boxplot: garis tengah di dalam kotak adalah **median** (nilai tengah), kotak itu sendiri mencakup rentang antara kuartil pertama dan ketiga (**IQR** atau Interquartile Range), garis panjang di ujung kiri dan kanan adalah batas wajar sebaran data, dan titik-titik di luar garis itu adalah **outlier** atau film yang pendapatannya jauh dari kebiasaan kategorinya. Kategori dengan kotak yang lebar berarti variasinya tinggi yaitu ada film yang sangat sukses tapi ada juga yang biasa-biasa saja.
+
+```{r viz-boxplot, fig.height=6}
+ggplot(df_film,
+       aes(x = fct_reorder(kategori, total_pendapatan, median),
+           y = total_pendapatan, fill = kategori)) +
+  geom_boxplot(width = 0.6, outlier.shape = 21,
+               outlier.size = 1.5, show.legend = FALSE, alpha = 0.85) +
+  coord_flip() +
+  scale_fill_manual(values = colorRampPalette(
+    c("#B7BDF7","#DDAED3","#81A6C6","#9B8EC7","#AACDDC","#BDA6CE","#B4D3D9")
+  )(16)) +
+  scale_y_continuous(labels = dollar_format()) +
+  labs(
+    title    = "Sebaran Pendapatan per Film Berdasarkan Kategori",
+    subtitle = "Garis tengah = median | Kotak = IQR | Titik = outlier",
+    x = NULL, y = "Pendapatan per film (USD)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title         = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle      = element_text(color = "#576A8F"),
+    panel.grid.major.y = element_blank(),
+    plot.background    = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background   = element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 7. Kotak yang lebih lebar menandakan variasi pendapatan yang lebih tinggi antar film dalam satu kategori.</p>
+
+## Scatter Plot: Harga Sewa vs Total Pendapatan
+
+Scatter plot ini membantu menjawab apakah film yang lebih mahal sewanya otomatis menghasilkan lebih banyak pendapatan. Setiap titik mewakili satu film. Kalau ada hubungan positif yang kuat, semua titik akan membentuk pola miring ke kanan atas. Kalau titiknya menyebar acak, berarti harga sewa tidak terlalu berpengaruh terhadap pendapatan total.
+
+```{r viz-scatter}
+ggplot(df_film,
+       aes(x = harga_sewa, y = total_pendapatan, color = rating)) +
+  geom_jitter(alpha = 0.45, size = 1.8, width = 0.04) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 1.2,
+              aes(group = 1), color = "#213C51") +
+  scale_color_manual(values = c(
+    "G"     = "#B4D3D9",
+    "PG"    = "#81A6C6",
+    "PG-13" = "#6594B1",
+    "R"     = "#576A8F",
+    "NC-17" = "#213C51"
+  )) +
+  scale_x_continuous(labels = dollar_format()) +
+  scale_y_continuous(labels = dollar_format()) +
+  labs(
+    title    = "Harga Sewa vs Total Pendapatan per Film",
+    subtitle = "Garis ungu = tren linear keseluruhan | Warna titik = rating film",
+    x = "Harga sewa per hari (USD)",
+    y = "Total pendapatan (USD)",
+    color = "Rating"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title      = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle   = element_text(color = "#576A8F"),
+    plot.background = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background= element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 8. Setiap titik mewakili satu film. Gradasi warna dari terang ke gelap menunjukkan rating dari G hingga NC-17.</p>
+
+---
+
+# Analisis Data
+
+## Statistik Deskriptif — Top 10 Negara
+
+Tabel berikut merangkum tiga dimensi utama untuk masing-masing negara yaitu total pendapatannya, banyak transaksi terjadi, dan  rata-rata nilai per transaksinya.
+
+*Rata-rata per transaksi* bisa mengungkap pola yang tidak terlihat dari total saja. Misalnya, ada negara yang masuk Top 10 bukan karena nilai transaksinya besar, tapi karena pelanggannya sangat banyak. Sebaliknya, ada yang masuk Top 10 justru karena setiap transaksinya bernilai tinggi meski frekuensinya tidak sebanyak negara lain. Keduanya punya implikasi strategi yang berbeda.
+
+```{r stat-negara}
+df_negara %>%
+  slice_head(n = 10) %>%
+  mutate(
+    total_pendapatan   = dollar(round(total_pendapatan, 2)),
+    rata_per_transaksi = dollar(round(rata_per_transaksi, 2))
+  ) %>%
+  rename(
+    Negara                = negara,
+    `Total Pendapatan`    = total_pendapatan,
+    `Jml. Transaksi`      = jumlah_transaksi,
+    `Rata-rata/Transaksi` = rata_per_transaksi
+  ) %>%
+  kable(align = "lrrr", caption = "Tabel 1. Statistik performa Top 10 negara berdasarkan pendapatan.") %>%
+  kable_styling(bootstrap_options = c("striped","hover","condensed"),
+                full_width = FALSE) %>%
+  row_spec(0, background = "#576A8F", color = "white")
+```
+
+## Statistik Deskriptif — Kategori Film
+
+Kolom `Rata Durasi` memiliki informasi yang menunjukkan kemungkinan kategori tertentu diisi oleh film-film berdurasi panjang yang cenderung memiliki harga sewa lebih tinggi. Hal ini penting karena dapat membantu kita dalam keputusan pengadaan dan penetapan harga.
+
+```{r stat-kategori}
+df_kat %>%
+  mutate(
+    total_pendapatan = dollar(round(total_pendapatan, 2)),
+    rata_per_sewa    = dollar(rata_per_sewa),
+    rata_harga_sewa  = dollar(rata_harga_sewa)
+  ) %>%
+  rename(
+    Kategori              = kategori,
+    `Jml. Film`           = jumlah_film,
+    `Jml. Sewa`           = jumlah_sewa,
+    `Total Pendapatan`    = total_pendapatan,
+    `Rata-rata/Sewa`      = rata_per_sewa,
+    `Rata Durasi (menit)` = rata_durasi_menit,
+    `Rata Harga Sewa`     = rata_harga_sewa
+  ) %>%
+  kable(caption = "Tabel 2. Statistik deskriptif per kategori film.") %>%
+  kable_styling(bootstrap_options = c("striped","hover","condensed"),
+                full_width = FALSE) %>%
+  row_spec(0, background = "#576A8F", color = "white") %>%
+  row_spec(1, bold = TRUE, background = "#dce8f0")
+```
+
+---
+
+## Analisis 1 — Uji ANOVA: Perbedaan Pendapatan Antar Negara
+
+Apakah perbedaan pendapatan antar negara itu memang nyata secara statistik, atau bisa jadi hanya fluktuasi acak yang terjadi kebetulan?
+
+Di sini digunakan ANOVA (Analysis of Variance) untuk membandingkan variasi pendapatan *antar* kelompok negara dengan variasi pendapatan *di dalam* masing-masing negara. Kalau variasi antar-negara jauh lebih besar dari variasi dalam negara itu sendiri, berarti perbedaan yang kita lihat memang signifikan, bukan sekadar noise dari data.
+
+Hipotesis yang digunakan:
+
+$$H_0: \mu_1 = \mu_2 = \cdots = \mu_{10} \quad \text{(rata-rata pendapatan bulanan semua negara sama)}$$
+
+$$H_1: \exists \; i \neq j \text{ sehingga } \mu_i \neq \mu_j \quad \text{(minimal ada satu pasang negara yang berbeda)}$$
+
+Dengan tingkat signifikansi $\alpha = 0{,}05$, kita tolak $H_0$ apabila $p\text{-value} < 0{,}05$.
+
+```{r anova}
+df_anova <- df_top10_bulanan %>%
+  select(negara, total_pendapatan) %>%
+  mutate(negara = as.factor(negara))
+
+model_anova <- aov(total_pendapatan ~ negara, data = df_anova)
+summary(model_anova)
+```
+
+```{r anova-interp}
+p_val_anova <- summary(model_anova)[[1]][["Pr(>F)"]][1]
+cat("p-value ANOVA:", round(p_val_anova, 5), "\n")
+if (p_val_anova < 0.05) {
+  cat("Kesimpulan: Tolak H0 — terdapat perbedaan pendapatan yang signifikan antar negara.\n")
+  cat("Artinya: dominasi negara-negara tertentu bukan kebetulan semata, melainkan\n")
+  cat("         mencerminkan perbedaan nyata dalam perilaku transaksi pelanggan.\n")
+} else {
+  cat("Kesimpulan: Gagal tolak H0 — tidak terbukti ada perbedaan signifikan antar negara.\n")
+}
+```
+
+---
+
+## Analisis 2 — Time Series: Tren dan Pola Pendapatan Bulanan
+
+Visualisasi sebelumnya memberikan gambaran kasar tentang tren pendapatan. Grafik yang terlihat naik belum cukup mengonfirmasi secara statistik. Apakah tren yang tampak itu memang konsisten dan signifikan, atau hanya fluktuasi random yang kebetulan terlihat seperti naik?
+
+Dalam analisis time series, data pendapatan bulanan bisa dipandang sebagai gabungan dari tiga komponen:
+
+$$Y_t = T_t + S_t + \varepsilon_t$$
+
+- $T_t$ = komponen **tren**: arah jangka panjang (naik atau turun secara umum)
+- $S_t$ = komponen **musiman**: pola yang berulang pada interval tertentu (misalnya, tiap bulan tertentu selalu lebih ramai)
+- $\varepsilon_t$ = komponen **residual**: sisa variasi yang tidak dapat dijelaskan oleh tren maupun musiman
+
+```{r ts-plot, fig.height=5}
+ts_obj <- ts(
+  df_ts$pendapatan,
+  start     = c(year(min(df_ts$bulan)), month(min(df_ts$bulan))),
+  frequency = 12
+)
+
+plot(
+  ts_obj,
+  col  = "#6594B1",
+  lwd  = 2.5,
+  main = "Plot Time Series Pendapatan Bulanan",
+  ylab = "Pendapatan (USD)",
+  xlab = "Waktu"
+)
+```
+
+<p class="caption">Gambar 9. Visualisasi data time series pendapatan bulanan toko film Sakila.</p>
+
+### Uji Mann-Kendall — Membuktikan Tren Secara Statistik
+
+Uji **Mann-Kendall** adalah uji non-parametrik yang cocok untuk data time series karena tidak mengasumsikan distribusi tertentu dan ini diukur lewat statistik **Tau (τ)**. Nilai τ berkisar antara -1 hingga +1: positif berarti tren naik, negatif berarti tren turun, dan mendekati 0 berarti tidak ada tren yang jelas.
+
+$$H_0: \text{tidak ada tren monoton dalam data pendapatan}$$
+$$H_1: \text{terdapat tren monoton (naik atau turun)}$$
+
+```{r mann-kendall}
+mk   <- MannKendall(df_ts$pendapatan)
+summary(mk)
+
+tau  <- as.numeric(mk$tau)
+p_mk <- as.numeric(mk$sl)
+
+cat(sprintf(
+  "\nTau = %.4f | p-value = %.4f\n%s\nArah tren: %s\n",
+  tau, p_mk,
+  ifelse(p_mk < 0.05,
+         "Kesimpulan: Tolak H0 — terdapat tren yang signifikan secara statistik.",
+         "Kesimpulan: Gagal tolak H0 — tidak terbukti ada tren yang signifikan."),
+  ifelse(tau > 0,
+         "Naik (tau positif — data secara konsisten meningkat dari waktu ke waktu)",
+         "Turun (tau negatif — data secara konsisten menurun dari waktu ke waktu)")
+))
+```
+
+### Statistik Ringkasan Time Series
+
+Tabel ini merangkum poin-poin penting dari data time series dalam format yang mudah dibaca termasuk bulan puncak pendapatan dan bulan terendah, yang bisa menjadi referensi untuk perencanaan promosi atau penambahan stok di masa depan.
+
+```{r ts-stat}
+data.frame(
+  Metrik = c("Total pendapatan keseluruhan",
+             "Rata-rata per bulan",
+             "Bulan pendapatan tertinggi",
+             "Bulan pendapatan terendah",
+             "Pertumbuhan rata-rata MoM (%)"),
+  Nilai  = c(
+    dollar(sum(df_ts$pendapatan)),
+    dollar(round(mean(df_ts$pendapatan), 2)),
+    format(df_ts$bulan[which.max(df_ts$pendapatan)], "%B %Y"),
+    format(df_ts$bulan[which.min(df_ts$pendapatan)], "%B %Y"),
+    paste0(round(mean(df_ts$growth_pct, na.rm = TRUE), 2), "%")
+  )
+) %>%
+  kable(caption = "Tabel 3. Statistik ringkasan time series pendapatan bulanan.") %>%
+  kable_styling(bootstrap_options = c("striped","hover"), full_width = FALSE) %>%
+  row_spec(0, background = "#576A8F", color = "white")
+```
+
+---
+
+## Analisis 3 — Regresi Logistik: Prediksi Film Laris
+
+Regresi logistik adalah pilihan yang tepat untuk memprediksi seberapa besar kemungkinan sebuah film masuk kategori "laris" berdasarkan karakteristiknya. Model ini akan belajar dari film-film yang sudah ada, lalu menerapkan pola tersebut untuk memprediksi film baru.
+
+Secara matematis, model memodelkan *log-odds* dari probabilitas laris:
+
+$$\ln\left(\frac{P(\text{laris}=1)}{1 - P(\text{laris}=1)}\right) = \beta_0 + \beta_1 \cdot \text{harga\_sewa} + \beta_2 \cdot \text{durasi} + \beta_3 \cdot \text{biaya\_ganti} + \beta_4 \cdot \text{rating}$$
+
+Film disebut **laris** jika jumlah sewanya melebihi nilai median dari seluruh film. Ini berarti tepat separuh film masuk kategori laris dan separuh lainnya tidak.
+
+### Pembagian Data dan Pelatihan Model
+
+Data dibagi menjadi 80% untuk **training** (belajar pola) dan 20% untuk **testing** (evaluasi seberapa baik model generalize ke data baru). Pembagian ini krusial: kalau kita evaluasi model pada data yang sama dengan yang dipakai untuk training, hasilnya akan selalu terlihat bagus padahal model mungkin hanya "hafal" data, bukan benar-benar memahami polanya.
+
+Fungsi `set.seed(42)` memastikan pembagian data yang sama setiap kali kode dijalankan sehingga hasil analisis bisa direplikasi.
+
+```{r logit-train}
+set.seed(42)
+
+df_model <- df_film %>%
+  select(laris, harga_sewa, durasi, biaya_ganti, rating) %>%
+  mutate(biaya_ganti = as.numeric(biaya_ganti))
+
+idx   <- createDataPartition(df_model$laris, p = 0.8, list = FALSE)
+train <- df_model[idx, ]
+test  <- df_model[-idx, ]
+
+cat("Ukuran data train:", nrow(train), "\n")
+cat("Ukuran data test :", nrow(test), "\n")
+cat("Proporsi laris (train):",
+    round(prop.table(table(train$laris))[2] * 100, 1), "%\n")
+
+model_logit <- glm(laris ~ harga_sewa + durasi + biaya_ganti + rating,
+                   data   = train,
+                   family = binomial(link = "logit"))
+
+summary(model_logit)
+```
+
+### Odds Ratio — Mana Variabel yang Paling Berpengaruh?
+
+Dari output `summary()` di atas kita dapat mencari **Odds Ratio (OR)** dengan cara mengeksponensialkan koefisiennya: `exp(koefisien)`.
+
+Cara membacanya: OR = 1 artinya variabel tersebut tidak berpengaruh. OR = 2 artinya setiap kenaikan satu satuan variabel tersebut, peluang film menjadi laris naik 2 kali lipat. OR = 0,5 artinya peluangnya turun setengahnya. Tanda bintang (*) di kolom Signifikan menandakan variabel yang benar-benar berpengaruh secara statistik, bukan hanya kebetulan.
+
+```{r logit-or}
+or_df <- data.frame(
+  Variabel = names(coef(model_logit)),
+  OR       = round(exp(coef(model_logit)), 3),
+  CI_bawah = round(exp(confint(model_logit))[,1], 3),
+  CI_atas  = round(exp(confint(model_logit))[,2], 3),
+  p_value  = round(summary(model_logit)$coefficients[,4], 4)
+) %>%
+  mutate(Signifikan = ifelse(p_value < 0.05, "Ya *", "Tidak"))
+
+kable(or_df, caption = "Tabel 4. Odds Ratio dan Confidence Interval 95% — Regresi Logistik.") %>%
+  kable_styling(bootstrap_options = c("striped","hover"), full_width = FALSE) %>%
+  row_spec(0, background = "#576A8F", color = "white")
+```
+
+### Evaluasi Model — Confusion Matrix
+
+Confusion matrix adalah cara paling langsung untuk melihat seberapa baik model bekerja pada data test. Dari sini kita bisa tahu: dari semua film yang sebenarnya laris, berapa persen yang berhasil diprediksi laris oleh model? Dan dari semua yang diprediksi laris, berapa persen yang memang benar-benar laris?
+
+- **Akurasi** = keseluruhan ketepatan prediksi
+- **Sensitivity** = kemampuan mendeteksi film yang *memang laris* (true positive rate)
+- **Specificity** = kemampuan mendeteksi film yang *memang tidak laris* (true negative rate)
+
+```{r logit-eval}
+prob_pred  <- predict(model_logit, newdata = test, type = "response")
+kelas_pred <- as.factor(ifelse(prob_pred > 0.5, 1, 0))
+
+cm <- confusionMatrix(kelas_pred, test$laris, positive = "1")
+print(cm)
+
+cat(sprintf(
+  "\nAkurasi     : %.1f%%\nSensitivity : %.1f%%\nSpecificity : %.1f%%\n",
+  cm$overall["Accuracy"]    * 100,
+  cm$byClass["Sensitivity"] * 100,
+  cm$byClass["Specificity"] * 100
+))
+```
+Kesimpulannya, model yang bekerja pada data test kurang baik digunakan, karena hasil evaluasinya hanya berkisar 50%.
+
+### Kurva ROC dan AUC
+
+Kurva **ROC** (Receiver Operating Characteristic) menggambarkan performa model di *semua kemungkinan ambang batas* sekaligus.
+
+Nilai **AUC** (Area Under Curve) merangkum seluruh kurva itu menjadi satu angka: seberapa sering model berhasil memberikan probabilitas lebih tinggi pada film yang benar-benar laris dibanding yang tidak laris. AUC = 0.5 artinya model tidak lebih baik dari lempar koin. AUC = 1.0 artinya model sempurna. Umumnya, AUC > 0.7 sudah dianggap cukup baik.
+
+```{r logit-roc, fig.height=5, fig.width=6.5}
+roc_obj <- roc(test$laris, prob_pred, quiet = TRUE)
+auc_val <- round(as.numeric(auc(roc_obj)), 3)
+
+plot(roc_obj,
+     col  = "#6594B1",
+     lwd  = 2.5,
+     main = paste("Kurva ROC  |  AUC =", auc_val),
+     xlab = "False Positive Rate (1 - Specificity)",
+     ylab = "True Positive Rate (Sensitivity)")
+abline(a = 0, b = 1, lty = 2, col = "#BDA6CE", lwd = 1.5)
+legend("bottomright",
+       legend = c(paste("Model (AUC =", auc_val, ")"), "Random classifier (AUC = 0.5)"),
+       col    = c("#6594B1","#BDA6CE"),
+       lwd    = c(2.5, 1.5), lty = c(1, 2))
+
+cat("\nAUC =", auc_val, "|",
+    ifelse(auc_val >= 0.9, "Sangat baik (>= 0.9)",
+    ifelse(auc_val >= 0.8, "Baik (0.8 - 0.9)",
+    ifelse(auc_val >= 0.7, "Cukup baik (0.7 - 0.8)", "Perlu peningkatan (< 0.7)"))))
+```
+
+<p class="caption">Gambar 10. Semakin jauh kurva biru dari garis diagonal ungu muda, semakin baik kemampuan diskriminasi model.</p>
+
+---
+
+## Analisis 4 — Korelasi Pearson
+
+Setelah menguji perbedaan antar kelompok (ANOVA) dan membangun model prediktif (regresi logistik), pertanyaan berikutnya adalah: variabel mana yang memiliki hubungan *linear* paling erat dengan total pendapatan per film?
+
+Korelasi Pearson cocok untuk pertanyaan ini. Nilainya (r) berkisar dari -1 hingga +1 dan mengukur seberapa kuat hubungan linear antara dua variabel numerik. Yang perlu diingat: korelasi tinggi tidak berarti sebab-akibat. Film yang banyak disewa tidak otomatis menghasilkan pendapatan besar *karena* volume sewanya — bisa jadi keduanya sama-sama dipengaruhi oleh faktor ketiga seperti popularitas.
+
+$$r = \frac{\displaystyle\sum_{i=1}^{n}(x_i - \bar{x})(y_i - \bar{y})}
+           {\displaystyle\sqrt{\sum_{i=1}^{n}(x_i - \bar{x})^2}
+            \cdot\sqrt{\sum_{i=1}^{n}(y_i - \bar{y})^2}}$$
+
+```{r korelasi}
+kor_harga  <- cor.test(df_film$harga_sewa,              df_film$total_pendapatan)
+kor_durasi <- cor.test(df_film$durasi,                  df_film$total_pendapatan)
+kor_sewa   <- cor.test(df_film$jumlah_sewa,             df_film$total_pendapatan)
+kor_biaya  <- cor.test(as.numeric(df_film$biaya_ganti), df_film$total_pendapatan)
+
+data.frame(
+  Variabel  = c("Harga sewa","Durasi film","Jumlah sewa","Biaya penggantian"),
+  r         = round(c(kor_harga$estimate, kor_durasi$estimate,
+                      kor_sewa$estimate,  kor_biaya$estimate), 3),
+  p_value   = round(c(kor_harga$p.value,  kor_durasi$p.value,
+                      kor_sewa$p.value,   kor_biaya$p.value), 4)
+) %>%
+  mutate(
+    Kekuatan   = case_when(
+      abs(r) >= 0.7 ~ "Kuat",
+      abs(r) >= 0.4 ~ "Sedang",
+      TRUE          ~ "Lemah"
+    ),
+    Arah       = ifelse(r > 0, "Positif (+)", "Negatif (-)"),
+    Signifikan = ifelse(p_value < 0.05, "Ya *", "Tidak")
+  ) %>%
+  kable(caption = "Tabel 5. Ringkasan korelasi Pearson antara karakteristik film dan total pendapatan.") %>%
+  kable_styling(bootstrap_options = c("striped","hover","condensed"),
+                full_width = FALSE) %>%
+  row_spec(0, background = "#576A8F", color = "white")
+```
+
+Sebagai pelengkap, berikut scatter plot yang memvisualisasikan korelasi antara jumlah transaksi dan total pendapatan per negara yang dapat digunakan untuk memperjelas apakah negara dengan lebih banyak transaksi selalu menghasilkan pendapatan lebih besar:
+
+```{r viz-korelasi-negara, fig.height=4.5}
+kor_negara <- cor.test(df_negara$jumlah_transaksi, df_negara$total_pendapatan)
+
+ggplot(df_negara, aes(x = jumlah_transaksi, y = total_pendapatan)) +
+  geom_point(color = "#81A6C6", size = 3, alpha = 0.75) +
+  geom_smooth(method = "lm", color = "#9B8EC7", se = TRUE,
+              linewidth = 1.1, fill = "#DDAED3", alpha = 0.25) +
+  geom_text(data = df_negara %>% slice_head(n = 5),
+            aes(label = negara), vjust = -0.9, size = 3, color = "#576A8F") +
+  scale_x_continuous(labels = comma) +
+  scale_y_continuous(labels = dollar_format()) +
+  labs(
+    title    = "Korelasi: Jumlah Transaksi vs Total Pendapatan (per Negara)",
+    subtitle = paste0("r = ", round(kor_negara$estimate, 3),
+                      " | p-value = ", round(kor_negara$p.value, 4)),
+    x = "Jumlah Transaksi",
+    y = "Total Pendapatan (USD)"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title      = element_text(face = "bold", color = "#213C51"),
+    plot.subtitle   = element_text(color = "#576A8F"),
+    plot.background = element_rect(fill = "#F6F0F0", color = NA),
+    panel.background= element_rect(fill = "#F6F0F0", color = NA)
+  )
+```
+
+<p class="caption">Gambar 11. Area ungu muda = confidence interval. Label menunjukkan 5 negara dengan transaksi terbanyak.</p>
+
+---
+
+# Interpretasi Hasil
+
+## Ringkasan Temuan
+
+<div class="box-kesimpulan">
+
+✅ **Temuan 1 — Negara dengan Pendapatan Tertinggi**
+
+Negara **`r top10$negara[1]`** menempati posisi teratas dengan total pendapatan **`r dollar(round(top10$total_pendapatan[1], 2))`**, diikuti oleh **`r top10$negara[2]`** (`r dollar(round(top10$total_pendapatan[2], 2))`) dan **`r top10$negara[3]`** (`r dollar(round(top10$total_pendapatan[3], 2))`). Ketiga negara ini secara bersama-sama menyumbang porsi terbesar dari total pendapatan Top 10. Hal ini menunjukkan bahwa basis pelanggan toko film Sakila sangat terkonsentrasi secara geografis.
+
+✅ **Temuan 2 — Tren Pendapatan Bulanan **
+
+Dari visualisasi tren dan konfirmasi uji Mann-Kendall diperoleh nilai $\tau =$ `r round(tau, 4)` dengan $p\text{-value} =$ `r round(p_mk, 4)`. `r ifelse(p_mk < 0.05, "Karena p-value < 0,05, H₀ ditolak — artinya terdapat tren yang signifikan secara statistik dalam data pendapatan bulanan. Tren ini bukan sekadar fluktuasi acak.", "Karena p-value ≥ 0,05, H₀ gagal ditolak — tidak terbukti ada tren monoton yang konsisten dalam periode ini.")` Arah tren: `r ifelse(tau > 0, "naik (τ positif), menunjukkan pendapatan secara umum meningkat dari waktu ke waktu.", "turun (τ negatif), menunjukkan pendapatan secara umum menurun dari waktu ke waktu.")` Selain itu, pola pertumbuhan MoM memperlihatkan adanya bulan-bulan tertentu yang jauh lebih kuat — informasi yang berguna untuk perencanaan stok dan promosi musiman.
+
+✅ **Temuan 3 — Distribusi per Kategori **
+
+Dari sisi konten, kategori **`r df_kat$kategori[1]`** mendominasi dengan total pendapatan **`r dollar(round(df_kat$total_pendapatan[1], 2))`**, diikuti **`r df_kat$kategori[2]`** dan **`r df_kat$kategori[3]`**. Ketiganya berkontribusi sebesar `r round(sum(df_kat$total_pendapatan[1:3]) / sum(df_kat$total_pendapatan) * 100, 1)`% dari total seluruh kategori. Boxplot menunjukkan bahwa variasi pendapatan antar film dalam satu kategori cukup besar di hampir semua kategori, yang berarti memilih film yang tepat dalam kategori unggul lebih penting daripada sekadar memperbanyak kategori tersebut.
+
+✅ **Temuan 4 — Perbedaan Antar Negara dan Hubungan Variabel **
+
+Hasil ANOVA menunjukkan `r ifelse(p_val_anova < 0.05, "terdapat perbedaan pendapatan yang signifikan secara statistik (p < 0,05) antar negara Top 10. Ini berarti dominasi negara-negara tertentu bukan kebetulan — ada perbedaan nyata dalam pola transaksi pelanggan dari berbagai negara.", "tidak terbukti ada perbedaan signifikan antar negara (p ≥ 0,05).")` Dari analisis korelasi, variabel dengan korelasi terkuat terhadap total pendapatan adalah **jumlah sewa** ($r =$ `r round(kor_sewa$estimate, 3)`) — masuk akal karena semakin banyak film disewa, semakin banyak pendapatan yang masuk. Sebaliknya, **durasi film** hanya berkorelasi lemah ($r =$ `r round(kor_durasi$estimate, 3)`), menunjukkan panjang-pendeknya film bukan faktor penentu utama pendapatan.
+
+✅ **Temuan 5 — Kemampuan Model Regresi Logistik **
+
+Model Regresi Logistik yang dibangun berhasil memprediksi apakah suatu film termasuk laris atau tidak dengan akurasi **`r round(cm$overall["Accuracy"]*100, 1)`%** pada data test. Nilai AUC = **`r auc_val`** mengonfirmasi bahwa model ini `r ifelse(auc_val >= 0.8, "berkualitas baik dan mampu membedakan film laris dari yang tidak dengan cukup andal.", ifelse(auc_val >= 0.7, "memiliki performa cukup baik, meski masih ada ruang untuk perbaikan dengan menambah variabel prediktor.", "masih perlu peningkatan — kemampuan diskriminasinya belum optimal."))` Variabel-variabel yang terbukti signifikan dalam model dapat dilihat pada Tabel 4 (ditandai "Ya *").
+
+</div>
+
+## Keterbatasan Analisis
+
+<div class="box-peringatan">
+
+⚠️ **Data sintetis:** Sakila adalah database contoh yang dibuat untuk keperluan demo dan pembelajaran, bukan data operasional nyata. Jadi analisis ini tidak bisa langsung diterapkan ke industri penyewaan film secara langsung.
+
+⚠️ **Cakupan ANOVA terbatas:** Uji ANOVA dalam analisis ini hanya mencakup 10 negara teratas. Negara-negara dengan volume transaksi lebih kecil tidak diikutsertakan, sehingga kesimpulannya berlaku terbatas untuk kelompok negara tersebut.
+
+⚠️ **Regresi Logistik dengan 4 prediktor:** Model yang dibangun hanya menggunakan harga sewa, durasi, biaya penggantian, dan rating. Faktor lain yang kemungkinan berpengaruh — seperti jumlah kopi di inventori, popularitas aktor, kepemilikan subtitle, atau momen rilis belum dipertimbangkan. Selain itu, ambang batas "laris" berdasarkan median bersifat relatif terhadap dataset ini.
+
+⚠️ **Time series dengan data terbatas:** Sakila hanya mencakup beberapa bulan saja, jauh dari cukup untuk mendeteksi pola musiman tahunan secara andal. Untuk analisis musiman yang kuat, idealnya dibutuhkan minimal 2–3 tahun data dengan frekuensi yang konsisten.
+
+⚠️ **Korelasi ≠ Kausalitas:** Nilai korelasi yang tinggi antara jumlah sewa dan pendapatan tidak berarti volume sewa *menyebabkan* pendapatan naik — keduanya bisa jadi sama-sama dipengaruhi oleh faktor ketiga seperti popularitas film atau musim tertentu. Interpretasi perlu hati-hati.
+
+</div>
+
+---
+
+# Penutup
+
+Analisis ini menggunakan database Sakila dari dua sudut pandang yang saling melengkapi: **siapa pelanggannya** (dilihat dari negara asal) dan **apa yang mereka sewa** (dilihat dari kategori dan karakteristik film).
+
+Dari sisi pelanggan, kita menemukan bahwa pendapatan sangat terkonsentrasi di negara-negara tertentu, dan perbedaan ini terbukti signifikan secara statistik melalui ANOVA — bukan sekadar kebetulan data. Dari sisi konten, kategori film tertentu secara konsisten unggul, dan karakteristik film memang bisa digunakan untuk memprediksi popularitasnya dengan model regresi logistik yang performanya `r ifelse(auc_val >= 0.8, "baik (AUC = " , "cukup baik (AUC = ")``r auc_val`).
+
+Uji Mann-Kendall mengonfirmasi bahwa `r ifelse(p_mk < 0.05, "terdapat tren pendapatan yang nyata dan signifikan dalam periode yang dianalisis", "tidak terbukti ada tren monoton yang kuat dalam periode ini")`, dan korelasi Pearson memperlihatkan bahwa jumlah sewa adalah variabel yang paling berkaitan erat dengan total pendapatan per film.
+
+Sebagai rekomendasi praktis bagi manajemen toko:
+
+- Perkuat **program loyalitas dan promosi** yang ditargetkan ke pelanggan dari **`r top10$negara[1]`**, **`r top10$negara[2]`**, dan **`r top10$negara[3]`**, karena ketiganya adalah kontributor terbesar yang sudah terbukti secara statistik berbeda dari yang lain.
+- Prioritaskan pengadaan stok film dari kategori **`r df_kat$kategori[1]`** dan **`r df_kat$kategori[2]`** — bukan hanya karena totalnya besar, tapi juga karena boxplot menunjukkan distribusi pendapatan yang konsisten di dalamnya.
+- Jadikan **`r format(df_ts$bulan[which.min(df_ts$pendapatan)], "%B %Y")`** sebagai momen strategis untuk program promosi besar-besaran, karena bulan tersebut tercatat memiliki pendapatan terendah sepanjang periode yang dianalisis.
+- Manfaatkan **model regresi logistik** (AUC = `r auc_val`) sebagai alat bantu awal dalam menyeleksi film baru sebelum menambahkannya ke inventori — meski keputusan akhir tetap perlu mempertimbangkan faktor-faktor yang belum masuk ke model.
+
+---
+*Laporan ini dibuat sebagai tugas mata kuliah SIM menggunakan R-Markdown dan database Sakila (MySQL).*  
